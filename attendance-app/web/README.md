@@ -1,0 +1,62 @@
+# 丹内建機サービス 勤怠・日報管理（React / TypeScript版）
+
+有限会社丹内建機サービスの出勤・日報・退勤・休暇申請を記録し、会社公式LINEから個人・出退勤管理グループへ必要な通知を送るCloudflare Workersアプリです。
+
+## 公開URL
+
+- <https://hibi-note-attendance.tomobou5912.workers.dev/>
+- ChatGPTアカウントは不要です。
+- 勤怠データとAPIは社員アクセスコードで保護します。
+
+## 既存仕様との互換性
+
+- 勤務時間 = 実退勤 − 実出勤 − 休憩分
+- 時間外 = `max(勤務時間 − 480分, 0)`
+- 日跨ぎ勤務に対応
+- 月末連携CSVは `date,name,status,start_time,end_time,note` の6列を維持
+- UTF-8 BOM付きCSV
+- 朝の日報、退勤実績、欠勤・休暇届、管理・詳細CSVを維持
+
+## 構成
+
+- React 19 / TypeScript / Vinext
+- Cloudflare Workers（無料枠を優先）
+- Cloudflare D1（構造化データの永続保存）
+- 社員アクセスコードはCloudflare Secret `HIBI_ACCESS_CODE` で管理
+- 管理者コードはCloudflare Secret `HIBI_ADMIN_CODE` で管理
+- LINE WebhookはHMAC-SHA256署名を検証
+- LINEの連携コードは一度だけ使用でき、10分で失効
+
+## LINE設定
+
+Cloudflareへ次の値を登録します。値はソースコードへ保存しません。
+
+- `LINE_CHANNEL_SECRET`: Messaging APIのChannel secret
+- `LINE_CHANNEL_ACCESS_TOKEN`: 長期Channel access token
+- `LINE_FRIEND_URL`: 会社公式LINEの友だち追加URL
+- Webhook URL: `https://hibi-note-attendance.tomobou5912.workers.dev/api/line/webhook`
+
+LINE DevelopersでWebhookを有効にし、グループ通知を使う場合は「Allow bot to join group chats」も有効にします。
+
+## 開発
+
+```bash
+npm install
+npm run dev
+npm test
+npm run typecheck
+npm run lint
+npm run test:render
+```
+
+ローカル確認用の社員コードは `local-preview`、管理者コードは `local-admin` です。本番コードはソースへ保存しません。
+
+## デプロイ
+
+```bash
+npm run build
+npx wrangler d1 migrations apply hibi-note-attendance-db --remote --config wrangler.deploy.jsonc
+npx wrangler deploy --config wrangler.deploy.jsonc
+```
+
+本アプリは確認と月末集計を補助するプロトタイプであり、正式な労務管理システムではありません。
