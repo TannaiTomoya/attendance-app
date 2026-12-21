@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { readStored } from "../lib/browser-storage";
 
 type Connection = {
   id: string;
@@ -80,7 +81,7 @@ export default function LineSetupPanel({ accessCode, name, email }: { accessCode
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadMemberStatus().catch((reason) => setError(reason instanceof Error ? reason.message : "LINE連携状況を確認できませんでした。"));
-      const saved = !accessCode && window.sessionStorage.getItem("hibi-note-admin-session");
+      const saved = !accessCode && readStored("sessionStorage", "hibi-note-admin-session");
       if (saved) void loadAdminStatus(saved).catch(() => setError("管理者コードを確認できませんでした。"));
     }, 0);
     return () => window.clearTimeout(timer);

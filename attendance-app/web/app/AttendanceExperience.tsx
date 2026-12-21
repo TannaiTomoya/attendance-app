@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState, lazy, Suspense } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState, lazy, Suspense } from "react";
 import {
   ACQUISITION_TYPES,
   AppData,
@@ -20,6 +20,7 @@ import {
   todayLocal,
   WORK_TYPES,
 } from "../lib/attendance";
+import { readStored, writeStored } from "../lib/browser-storage";
 import { Entrance, Guide, Header } from "./Entrance";
 import { Clock3, Sunrise, ClipboardCheck, CalendarClock, MessageCircle, ChartNoAxesColumn, Download, ListChecks, LockKeyhole } from "lucide-react";
 import WorkItemsEditor, { draftsFromItems, emptyWorkItem, type WorkItemDraft } from "./WorkItemsEditor";
@@ -29,6 +30,14 @@ const AdminReview = lazy(() => import("./AdminReview"));
 const icons = { quick: Clock3, morning: Sunrise, checkout: ClipboardCheck, leave: CalendarClock, line: MessageCircle, insights: ChartNoAxesColumn, export: Download, review: ListChecks };
 
 type Role = "member" | "admin";
+const sessionKey = { member: "hibi-note-access-code", admin: "hibi-note-admin-session" };
+
+function clearLogin() {
+  writeStored("sessionStorage", sessionKey.member, null);
+  writeStored("sessionStorage", sessionKey.admin, null);
+  writeStored("sessionStorage", "hibi-note-admin-code", null);
+}
+
 type View = "quick" | "morning" | "checkout" | "leave" | "line" | "insights" | "export" | "review";
 
 const EMPTY_DATA: AppData = {
@@ -130,48 +139,88 @@ export default function AttendanceExperience() {
   const [morningItems, setMorningItems] = useState<WorkItemDraft[]>([emptyWorkItem()]);
   const [checkoutItems, setCheckoutItems] = useState<WorkItemDraft[]>([emptyWorkItem()]);
 
-  const loadData = useCallback(async (code: string, nextRole: Role): Promise<boolean> => {
-    setLoading(true);
+  const pendingLogin = useRef<AbortController | null>(null);
+  const cancelLogin = useCallback(() => {
+    if (pendingLogin.current) clearLogin();
+    pendingLogin.current?.abort();
+    pendingLogin.current = null;
+    setLoading(false);
+    setMessage(null);
+  }, []);
+
+  const login = useCallback(async (code: string, nextRole: Role, restore: boolean) => {
+    pendingLogin.current?.abort();
+    const request = new AbortController();
+    pendingLogin.current = request;
+    // Restoring a saved code must never block a manual submit.
+    setLoading(!restore);
+    setMessage(null);
+    const isAdmin = nextRole === "admin";
+    const label = isAdmin ? "管理者コード" : "社員アクセスコード";
     try {
+      if (!code) throw new Error(label + "を入力してください。");
+      if (Array.from(code).some(char => char.charCodeAt(0) > 255)) {
+        throw new Error(label + "に送信できない文字があります。全角文字や空白を確認してください。");
+      }
       const result = await fetch("/api/records", {
         cache: "no-store",
-        headers: nextRole === "admin" ? { "x-hibi-admin-code": code } : { "x-hibi-access-code": code },
+        signal: request.signal,
+        headers: isAdmin ? { "x-hibi-admin-code": code } : { "x-hibi-access-code": code },
       });
-      const payload = (await result.json()) as AppData & { error?: string };
-      if (!result.ok) {
-        if (result.status === 401) throw new Error(payload.error || (nextRole === "admin" ? "管理者コードが正しくありません。" : "社員アクセスコードが正しくありません。"));
-        throw new Error(payload.error || "記録を読み込めませんでした。");
+      const payload = (await result.json()) as AppData & { role?: Role; error?: string };
+      // The response body may already have arrived when the user starts typing.
+      if (request.signal.aborted) return;
+      if (result.status === 401) {
+        if (restore) {
+          writeStored("sessionStorage", sessionKey[nextRole], null);
+          throw new Error("保存済みの" + label + "を確認できませんでした。もう一度入力してください。");
+        }
+        throw new Error(label + "が一致しません。ログイン区分と大文字・小文字を確認してください。");
       }
+      if (!result.ok || payload.role !== nextRole) {
+        throw new Error("ログイン情報を確認できませんでした。時間をおいて再度お試しください。");
+      }
+      writeStored("sessionStorage", sessionKey[isAdmin ? "member" : "admin"], null);
+      writeStored("sessionStorage", "hibi-note-admin-code", null);
+      writeStored("sessionStorage", sessionKey[nextRole], code);
       setData(payload);
-      if (nextRole !== "admin") setAccessCode(code);
-      setRole(nextRole);
+      setAccessCode(isAdmin ? "" : code);
+      setRole(payload.role);
+      setView(isAdmin ? "review" : "quick");
       setAuthenticated(true);
-      if (nextRole === "admin") setView((current) => (current === "line" || current === "export" || current === "review" ? current : "review"));
-      return true;
+      if (!restore) {
+        setMessage({ tone: "success", text: isAdmin ? "管理者一覧を開きました。" : "社内スペースを開きました。" });
+        if (isAdmin) document.querySelector("#workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     } catch (error) {
-      setAuthenticated(false);
-      setRole(null);
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : "記録を読み込めませんでした。" });
-      return false;
+      if (request.signal.aborted) return;
+      const text = error instanceof Error && !(error instanceof TypeError || error instanceof SyntaxError)
+        ? error.message : "通信を確認して、もう一度ログインしてください。";
+      setMessage({ tone: "error", text });
     } finally {
-      setLoading(false);
+      if (pendingLogin.current === request) {
+        pendingLogin.current = null;
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    const savedName = window.localStorage.getItem("hibi-note-name");
-    const savedEmail = window.localStorage.getItem("hibi-note-email");
-    const savedAdminCode = window.sessionStorage.getItem("hibi-note-admin-session");
-    const savedAccessCode = window.sessionStorage.getItem("hibi-note-access-code");
     const profileFrame = window.requestAnimationFrame(() => {
-      if (savedName) setName(savedName);
-      if (savedEmail) setEmail(savedEmail);
-      if (savedAdminCode) void loadData(savedAdminCode, "admin");
-      else if (savedAccessCode) void loadData(savedAccessCode, "member");
+      setName(readStored("localStorage", "hibi-note-name") || "");
+      setEmail(readStored("localStorage", "hibi-note-email") || "");
+      const hash = window.location.hash;
+      const savedAdmin = hash !== "#workspace" && readStored("sessionStorage", sessionKey.admin);
+      const savedMember = hash !== "#admin" && readStored("sessionStorage", sessionKey.member);
+      if (savedAdmin) void login(savedAdmin, "admin", true);
+      else if (savedMember) void login(savedMember, "member", true);
       else setLoading(false);
     });
-    return () => window.cancelAnimationFrame(profileFrame);
-  }, [loadData]);
+    return () => {
+      window.cancelAnimationFrame(profileFrame);
+      pendingLogin.current?.abort();
+    };
+  }, [login]);
 
   useEffect(() => {
     const targetId = window.location.hash.slice(1);
@@ -186,52 +235,21 @@ export default function AttendanceExperience() {
   }, []);
 
   const persistProfile = () => {
-    window.localStorage.setItem("hibi-note-name", name);
-    window.localStorage.setItem("hibi-note-email", email);
+    writeStored("localStorage", "hibi-note-name", name);
+    writeStored("localStorage", "hibi-note-email", email);
   };
 
-  async function unlock(event: FormEvent<HTMLFormElement>) {
+  function unlock(event: FormEvent<HTMLFormElement>, selected: Role) {
     event.preventDefault();
-    setMessage(null);
-    const code = String(new FormData(event.currentTarget).get("access_code") || "").trim();
-    if (!code) {
-      setMessage({ tone: "error", text: "社員アクセスコードを入力してください。" });
-      return;
-    }
-    const unlocked = await loadData(code, "member");
-    if (unlocked) {
-      window.sessionStorage.setItem("hibi-note-access-code", code);
-      window.sessionStorage.removeItem("hibi-note-admin-session");
-      window.sessionStorage.removeItem("hibi-note-admin-code");
-      setView("quick");
-      setMessage({ tone: "success", text: "社内スペースを開きました。" });
-    }
-  }
-
-  async function unlockAdmin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setMessage(null);
-    const code = String(new FormData(event.currentTarget).get("admin_code") || "").trim();
-    if (!code) {
-      setMessage({ tone: "error", text: "管理者コードを入力してください。" });
-      return;
-    }
-    const unlocked = await loadData(code, "admin");
-    if (unlocked) {
-      window.sessionStorage.setItem("hibi-note-admin-session", code);
-      window.sessionStorage.removeItem("hibi-note-admin-code");
-      window.sessionStorage.removeItem("hibi-note-access-code");
-      setView("review");
-      setMessage({ tone: "success", text: "管理者一覧を開きました。" });
-      document.querySelector("#workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    const field = selected === "admin" ? "admin_code" : "access_code";
+    const code = String(new FormData(event.currentTarget).get(field) || "").trim();
+    clearLogin();
+    void login(code, selected, false);
   }
 
   function lockWorkspace() {
     history.replaceState(null, "", "#workspace");
-    window.sessionStorage.removeItem("hibi-note-access-code");
-    window.sessionStorage.removeItem("hibi-note-admin-session");
-    window.sessionStorage.removeItem("hibi-note-admin-code");
+    clearLogin();
     setMorningItems([emptyWorkItem()]);
     setCheckoutItems([emptyWorkItem()]);
     setAccessCode("");
@@ -320,8 +338,8 @@ export default function AttendanceExperience() {
   return (
     <main>
       <Header/>
-      {!authenticated ? <Entrance memberLogin={unlock} adminLogin={unlockAdmin} loading={loading}
-        error={message?.tone === "error" ? message.text : undefined} clearError={() => setMessage(null)} /> :
+      {!authenticated ? <Entrance memberLogin={(event) => unlock(event, "member")} adminLogin={(event) => unlock(event, "admin")} loading={loading}
+        error={message?.tone === "error" ? message.text : undefined} onLoginIntent={cancelLogin} /> :
       <section className="workspace-section" id="workspace">
         <div className="workspace-shell">
           <div className="workspace-heading">

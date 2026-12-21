@@ -42,8 +42,8 @@ export function Guide() {
   </section>;
 }
 
-export function Entrance({memberLogin, adminLogin, loading, error, clearError}: {
-  memberLogin: Login; adminLogin: Login; loading: boolean; error?: string; clearError: () => void;
+export function Entrance({memberLogin, adminLogin, loading, error, onLoginIntent}: {
+  memberLogin: Login; adminLogin: Login; loading: boolean; error?: string; onLoginIntent: () => void;
 }) {
   const [admin, setAdmin] = useState(false);
   const [shown,setShown] = useState(false);
@@ -54,8 +54,9 @@ export function Entrance({memberLogin, adminLogin, loading, error, clearError}: 
     }).format(new Date()));
     update();
     const timer = window.setInterval(update,60000);
-    const onHash = () => {
+    const onHash = (event?: HashChangeEvent) => {
       if (location.hash === "#admin" || location.hash === "#workspace") {
+        if (event) onLoginIntent();
         setAdmin(location.hash === "#admin"); setShown(false);
       }
       if (location.hash === "#line-guide") document.querySelector("details#line-guide")?.setAttribute("open","");
@@ -63,10 +64,11 @@ export function Entrance({memberLogin, adminLogin, loading, error, clearError}: 
     onHash();
     window.addEventListener("hashchange",onHash);
     return () => {clearInterval(timer); window.removeEventListener("hashchange",onHash);};
-  },[]);
+  },[onLoginIntent]);
   function choose(asAdmin:boolean) {
+    onLoginIntent();
     if (asAdmin===admin) return;
-    setAdmin(asAdmin); setShown(false); clearError();
+    setAdmin(asAdmin); setShown(false);
     history.replaceState(null,"",asAdmin?"#admin":"#workspace");
   }
   const field = admin ? "admin_code" : "access_code";
@@ -89,7 +91,9 @@ export function Entrance({memberLogin, adminLogin, loading, error, clearError}: 
       <form key={field} method="post" onSubmit={admin?adminLogin:memberLogin} aria-busy={loading}>
         <label htmlFor={field}>{label}</label>
         <div className="code-field">
-          <input id={field} name={field} type={shown?"text":"password"} autoComplete="current-password"
+          <input id={field} name={field} type={shown?"text":"password"} disabled={loading} onInput={onLoginIntent}
+            autoComplete={admin?"section-admin current-password":"section-member current-password"}
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
             placeholder={label+"を入力"} aria-describedby={error?"login-error":undefined} maxLength={128} required/>
           <button type="button" aria-label={shown?"コードを隠す":"コードを表示"} onClick={()=>setShown(!shown)}>
             {shown?<EyeOff size={21}/>:<Eye size={21}/>}
