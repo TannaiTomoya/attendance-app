@@ -40,16 +40,28 @@ LINE DevelopersでWebhookを有効にし、グループ通知を使う場合は�
 
 ## 開発
 
+Node.js 24 を推奨します。Wrangler の動作には Node.js 22.19.0 以上が必要です。
+
 ```bash
-npm install
+npm ci
 npm run dev
 npm test
 npm run typecheck
 npm run lint
 npm run test:render
+npm run build:vercel
+npm audit
 ```
 
 ローカル確認用の社員コードは `local-preview`、管理者コードは `local-admin` です。本番コードはソースへ保存しません。
+
+### 依存関係の更新
+
+GitHub Actions では push と pull request ごとに、勤怠・認可テスト、型チェック、Workers の描画テスト、Vercel 用ビルド、開発用を含む依存関係の監査を実行します。
+
+`package.json` の `overrides` は、Drizzle Kit が使う `@esbuild-kit/core-utils` の `esbuild` と、画像生成に使う `satori` の `fflate` だけを修正版に固定します。上流の更新時には、固定を外しても `npm audit` で指摘が出ず、`npm run db:generate` と両ビルドが成功することを確認してください。
+
+スキーマ生成の検証は作業コピーで行います。現状では `drizzle/meta` のスナップショットが 0001 までのため、`0002_work_items.sql` で追加済みの2列が再び生成されます。重複するSQLを適用しないでください。依存関係だけの更新にDB移行は不要です。
 
 ## デプロイ
 

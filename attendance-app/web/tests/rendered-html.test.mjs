@@ -1,19 +1,36 @@
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
-import test from "node:test";
+import { after, test } from "node:test";
+import { Miniflare, Response } from "miniflare";
 
-async function render(pathname = "/") {
-  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
-  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
-  const { default: worker } = await import(workerUrl.href);
+// The built entry imports cloudflare:workers. Run the same bundle that Wrangler
+// would publish in workerd, with no remote D1 binding or outbound network.
+const config = JSON.parse(await readFile(new URL("../wrangler.deploy.jsonc", import.meta.url), "utf8"));
+const bundle = await readFile(new URL("../.wrangler/render-test/index.js", import.meta.url), "utf8");
+const worker = new Miniflare({
+  cf: false,
+  workers: [{
+    config: {
+      name: "attendance-render-test",
+      compatibilityDate: config.compatibility_date,
+      compatibilityFlags: config.compatibility_flags,
+      manifest: {
+        mainModule: "index.js",
+        modules: { "index.js": { type: "esm", contents: bundle } },
+      },
+      env: { ASSETS: { type: "fetcher", handler: () => new Response("Not found", { status: 404 }) } },
+    },
+    dev: {
+      outboundService: { type: "fetcher", handler: () => new Response("Offline", { status: 503 }) },
+    },
+  }],
+});
+after(() => worker.dispose());
 
-  return worker.fetch(
-    new Request(`https://hibi-note-attendance.tomobou5912.workers.dev${pathname}`, {
-      headers: { accept: "text/html" },
-    }),
-    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
-    { waitUntil() {}, passThroughOnException() {} },
-  );
+function render(pathname = "/") {
+  return worker.dispatchFetch(`https://hibi-note-attendance.tomobou5912.workers.dev${pathname}`, {
+    headers: { accept: "text/html" },
+  });
 }
 
 test("丹内建機サービスのLPと主要操作をサーバー描画する", async () => {
