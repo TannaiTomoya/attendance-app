@@ -1,4 +1,6 @@
 const PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+// The Worker handles API requests even when the employee opens the Vercel app.
+const WORKSPACE_URL = "https://tannai-kenki-attendance.vercel.app/#workspace";
 
 function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
   if (left.length !== right.length) return false;
@@ -48,16 +50,16 @@ export function parsePairingCommand(message: string): PairingCommand | null {
   return null;
 }
 
-export function lineNotificationText(resource: string, data: Record<string, unknown>, appUrl: string): string | null {
+export function lineNotificationText(resource: string, data: Record<string, unknown>): string | null {
   const name = String(data.employee_name ?? data.name ?? "社員").trim().slice(0, 80);
   if (resource === "daily_reports") {
-    return `【日報提出】\n${name}さんが${String(data.date ?? "")}の日報を提出しました。\n${appUrl}#workspace`;
+    return `【日報提出】\n${name}さんが${String(data.date ?? "")}の日報を提出しました。\n${WORKSPACE_URL}`;
   }
   if (resource === "attendance_records") {
-    return `【退勤登録】\n${name}さんが${String(data.date ?? "")}の退勤を登録しました。\n${appUrl}#workspace`;
+    return `【退勤登録】\n${name}さんが${String(data.date ?? "")}の退勤を登録しました。\n${WORKSPACE_URL}`;
   }
   if (resource === "leave_requests") {
-    return `【休暇申請】\n${name}さんから${String(data.target_date ?? "")}の申請が届きました。理由などの個人情報は管理画面で確認してください。\n${appUrl}#workspace`;
+    return `【休暇申請】\n${name}さんから${String(data.target_date ?? "")}の申請が届きました。理由などの個人情報は管理画面で確認してください。\n${WORKSPACE_URL}`;
   }
   return null;
 }

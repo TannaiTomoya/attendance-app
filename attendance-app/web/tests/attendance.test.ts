@@ -183,6 +183,24 @@ describe("LINE連携", () => {
     expect(await verifyLineSignature(`${body} `, signature, secret)).toBe(false);
   });
 
+  it.each(["daily_reports", "attendance_records", "leave_requests"])(
+    "%s のLINE通知はVercel版の社員画面だけにリンクする",
+    (resource) => {
+      const message = lineNotificationText(resource, {
+        employee_name: "テスト",
+        date: "2026-12-21",
+        target_date: "2026-12-22",
+      });
+      const url = "https://tannai-kenki-attendance.vercel.app/#workspace";
+      expect(message?.split("\n").at(-1)).toBe(url);
+      expect(message?.match(/https?:\/\/\S+/g)).toEqual([url]);
+    },
+  );
+
+  it("かんたん記録の出勤ではLINE通知を作らない", () => {
+    expect(lineNotificationText("attendance_logs", { status: "出勤" })).toBeNull();
+  });
+
   it("LINE通知に日報本文・ストレス値・休暇理由を含めない", () => {
     const message = lineNotificationText("leave_requests", {
       employee_name: "佐藤 花子",
@@ -190,7 +208,7 @@ describe("LINE連携", () => {
       reason: "私用",
       reason_detail: "機微な詳細",
       stress: 5,
-    }, "https://example.com");
+    });
     expect(message).toContain("佐藤 花子");
     expect(message).not.toContain("私用");
     expect(message).not.toContain("機微な詳細");
@@ -202,7 +220,7 @@ describe("LINE連携", () => {
       employee_name: "佐藤 花子",
       date: "2026-08-21",
       work_items: [{ item: "現場修理", hours: 4 }],
-    }, "https://example.com");
+    });
     expect(message).toContain("日報提出");
     expect(message).not.toContain("現場修理");
     expect(message).not.toContain("4時間");

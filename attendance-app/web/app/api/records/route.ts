@@ -260,7 +260,6 @@ export async function POST(request: Request): Promise<Response> {
       env.LINE_CHANNEL_ACCESS_TOKEN,
       resource,
       data,
-      new URL(request.url).origin,
     ).catch((error) => console.error("LINE notification failed", error));
 
     return response({ ok: true, id, data: await fetchAll(env.DB) }, 201);

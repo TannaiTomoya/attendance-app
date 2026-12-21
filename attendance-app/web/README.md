@@ -4,7 +4,8 @@
 
 ## 公開URL
 
-- <https://hibi-note-attendance.tomobou5912.workers.dev/>
+- [Vercel版の社員画面](https://tannai-kenki-attendance.vercel.app/#workspace)
+- [Cloudflare Workers版](https://hibi-note-attendance.tomobou5912.workers.dev/)
 - ChatGPTアカウントは不要です。
 - 勤怠データとAPIは社員アクセスコードで保護します。
 
@@ -28,6 +29,8 @@
 - LINEの連携コードは一度だけ使用でき、10分で失効
 
 ## LINE設定
+
+日報提出・退勤登録・休暇申請の通知は、どちらの画面から登録しても Vercel 版の社員画面にリンクします。リンク先は `lib/line.ts` の `WORKSPACE_URL` で管理し、社員コードや氏名は URL に含めません。Webhook は引き続き Workers で受信します。
 
 Cloudflareへ次の値を登録します。値はソースコードへ保存しません。
 

@@ -43,10 +43,9 @@ export async function notifyRecordCreated(
   token: string | undefined,
   resource: string,
   data: Record<string, unknown>,
-  appUrl: string,
 ): Promise<void> {
   if (!token) return;
-  const message = lineNotificationText(resource, data, appUrl);
+  const message = lineNotificationText(resource, data);
   if (!message) return;
   const groupRows = await db.prepare(
     "SELECT id, target_id, target_type, label FROM line_connections WHERE active = 1 AND (target_type = 'group' OR is_admin = 1)",
