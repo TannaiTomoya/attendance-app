@@ -87,7 +87,7 @@ export default function AdminReview({
           </div>
         ) : <EmptyReview>届出はまだありません。</EmptyReview>}
       </section>
-      <p className="data-note admin-review-note">休暇理由の詳細はCSVの管理者出力で確認できます。LINE通知には含めません。</p>
+      <p className="data-note admin-review-note">休暇理由の詳細は社員と管理者が届出の詳細CSVで確認できます。LINE通知には含めません。</p>
     </div>
   );
 }

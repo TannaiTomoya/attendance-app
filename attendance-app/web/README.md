@@ -60,3 +60,18 @@ npx wrangler deploy --config wrangler.deploy.jsonc
 ```
 
 本アプリは確認と月末集計を補助するプロトタイプであり、正式な労務管理システムではありません。
+
+## Vercel 版の画面（2026-12-21）
+
+既存の Workers のデータ、コード、LINE Webhook を維持し、共通の React 画面だけを Vite で静的に書き出します。依存関係は npm ci で用意します。
+
+```sh
+npm run typecheck
+npm test
+npm run test:render
+npm run build:vercel
+```
+
+配信元は生成された out ディレクトリです。vercel/vercel.json の転送先は /api/records と /api/line/status のみ。Webhook は上記 Workers URL のままです。Vercel に DB や認証コードを設定しません。ローカルで out を配信するだけでは API に接続しません。テスト用のコードはローカルの Workers 開発環境でのみ使用してください。
+
+権限の正本はリポジトリ直下の docs/authorization.md です。社員と管理者が全員分のデータを取得し、出力できます。共有できない情報は入力しないでください。アクセスコードを再入力しても、異なるオリジンでブラウザに保存した氏名やメールは引き継がれません。

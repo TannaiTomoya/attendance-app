@@ -44,6 +44,10 @@ export default function LineSetupPanel({ accessCode, name, email }: { accessCode
   const [status, setStatus] = useState<LineStatus | null>(null);
   const [adminStatus, setAdminStatus] = useState<LineStatus | null>(null);
   const [adminCode, setAdminCode] = useState("");
+  const [managerName, setManagerName] = useState("");
+  const [managerEmail, setManagerEmail] = useState("");
+  const pairingName = accessCode ? name : managerName;
+  const pairingEmail = accessCode ? email : managerEmail;
   const [personalPairing, setPersonalPairing] = useState<Pairing | null>(null);
   const [groupPairing, setGroupPairing] = useState<Pairing | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,25 +74,26 @@ export default function LineSetupPanel({ accessCode, name, email }: { accessCode
     const payload = await parseResponse<LineStatus>(response);
     setAdminStatus(payload);
     setAdminCode(code);
-    window.sessionStorage.setItem("hibi-note-admin-code", code);
+
   }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadMemberStatus().catch((reason) => setError(reason instanceof Error ? reason.message : "LINE連携状況を確認できませんでした。"));
-      const saved = window.sessionStorage.getItem("hibi-note-admin-code");
-      if (saved) void loadAdminStatus(saved).catch(() => window.sessionStorage.removeItem("hibi-note-admin-code"));
+      const saved = !accessCode && window.sessionStorage.getItem("hibi-note-admin-session");
+      if (saved) void loadAdminStatus(saved).catch(() => setError("管理者コードを確認できませんでした。"));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadAdminStatus, loadMemberStatus]);
+  }, [accessCode, loadAdminStatus, loadMemberStatus]);
 
   async function createPersonalPairing() {
     setBusy(true); setError(""); setNotice("");
     try {
       const response = await fetch("/api/line/status", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-hibi-access-code": accessCode },
-        body: JSON.stringify({ action: "create_personal_code", employeeName: name, employeeEmail: email }),
+        headers: accessCode ? { "content-type": "application/json", "x-hibi-access-code": accessCode }
+          : { "content-type": "application/json", "x-hibi-admin-code": adminCode },
+        body: JSON.stringify({ action: "create_personal_code", employeeName: pairingName, employeeEmail: pairingEmail }),
       });
       setPersonalPairing(await parseResponse<Pairing>(response));
       setNotice("10分間有効な個人LINE連携コードを発行しました。");
@@ -134,13 +139,15 @@ export default function LineSetupPanel({ accessCode, name, email }: { accessCode
     setNotice("コピーしました。LINEのトークへ貼り付けてください。");
   }
 
-  const personalLinked = Boolean(status?.personalConnections?.some((connection) => connection.active));
+  const currentStatus = status ?? adminStatus;
+  const personalLinked = accessCode ? Boolean(status?.personalConnections?.some(connection => connection.active))
+    : Boolean(managerEmail && adminStatus?.connections?.some(connection => connection.target_type === "user" && connection.active && connection.employee_email === managerEmail.trim().toLowerCase()));
 
   return (
     <div className="line-setup-view">
       <div className="form-intro">
         <div><span className="form-kicker">LINE CONNECTION</span><h3>会社公式LINEと連携</h3><p>勤怠データはD1に保存し、LINEには提出・承認・確認など必要最小限の通知だけを送ります。</p></div>
-        <span className={`connection-badge ${status?.configured ? "ready" : "waiting"}`}>{status?.configured ? "API接続準備済み" : "管理者設定待ち"}</span>
+        <span className={`connection-badge ${currentStatus?.configured ? "ready" : "waiting"}`}>{currentStatus?.configured ? "API接続準備済み" : "管理者設定待ち"}</span>
       </div>
 
       {(notice || error) && <div className={`notice ${error ? "error" : "success"}`} role="status">{error || notice}</div>}
@@ -152,11 +159,15 @@ export default function LineSetupPanel({ accessCode, name, email }: { accessCode
           <li><span>2</span><p>下のボタンで連携コードを発行</p></li>
           <li><span>3</span><p>表示された文章を個人トークへ送信</p></li>
         </ol>
+        {!accessCode && <div className="pair-profile">
+          <label>氏名<input value={managerName} onChange={event=>{setManagerName(event.target.value);setPersonalPairing(null);}} maxLength={80} disabled={busy} /></label>
+          <label>メールアドレス<input type="email" value={managerEmail} onChange={event=>{setManagerEmail(event.target.value);setPersonalPairing(null);}} maxLength={160} disabled={busy} /></label>
+        </div>}
         <div className="line-actions">
-          {status?.friendUrl ? <a className="line-button" href={status.friendUrl} target="_blank" rel="noreferrer">LINEで友だち追加</a> : <span className="muted-action">公式アカウント作成後に友だち追加ボタンが有効になります</span>}
-          <button className="ghost-button" type="button" onClick={() => void createPersonalPairing()} disabled={busy || !name || !email}>個人連携コードを発行</button>
+          {currentStatus?.friendUrl ? <a className="line-button" href={currentStatus.friendUrl} target="_blank" rel="noreferrer">LINEで友だち追加</a> : <span className="muted-action">公式アカウント作成後に友だち追加ボタンが有効になります</span>}
+          <button className="ghost-button" type="button" onClick={() => void createPersonalPairing()} disabled={busy || !pairingName.trim() || !pairingEmail.includes("@") || !(accessCode || adminCode)}>個人連携コードを発行</button>
         </div>
-        {(!name || !email) && <p className="line-help">先に「朝の日報」または「退勤実績」で氏名・メールアドレスを入力してください。</p>}
+        {accessCode && (!name || !email) && <p className="line-help">先に「朝の日報」または「退勤実績」で氏名・メールアドレスを入力してください。</p>}
         {personalPairing && <div className="pairing-code"><span>個人トークへ送る文章</span><strong>{personalPairing.command}</strong><button type="button" onClick={() => void copy(personalPairing.command)}>コピー</button><small>有効期限は発行から10分です。</small></div>}
       </section>
 
@@ -192,7 +203,7 @@ export default function LineSetupPanel({ accessCode, name, email }: { accessCode
         )}
       </section>
 
-      <div className="privacy-note"><strong>LINEへ送らない情報</strong><p>日報本文、ストレス値、認知負荷、休暇理由の詳細はLINE通知に含めません。これらはアプリのデータベースに保存し、確認が必要な人だけが管理画面で扱います。</p></div>
+      <div className="privacy-note"><strong>LINEへ送らない情報</strong><p>日報本文、ストレス値、認知負荷、休暇理由の詳細はLINE通知に含めません。アプリ内の記録は社員・管理者が全員分を閲覧でき、届出理由は詳細CSVにも含まれます。</p></div>
     </div>
   );
 }

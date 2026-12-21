@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState, lazy, Suspense } from "react";
 import {
   ACQUISITION_TYPES,
   AppData,
@@ -20,9 +20,13 @@ import {
   todayLocal,
   WORK_TYPES,
 } from "../lib/attendance";
-import LineSetupPanel from "./LineSetupPanel";
-import AdminReview from "./AdminReview";
+import { Entrance, Guide, Header } from "./Entrance";
+import { Clock3, Sunrise, ClipboardCheck, CalendarClock, MessageCircle, ChartNoAxesColumn, Download, ListChecks, LockKeyhole } from "lucide-react";
 import WorkItemsEditor, { draftsFromItems, emptyWorkItem, type WorkItemDraft } from "./WorkItemsEditor";
+
+const LineSetupPanel = lazy(() => import("./LineSetupPanel"));
+const AdminReview = lazy(() => import("./AdminReview"));
+const icons = { quick: Clock3, morning: Sunrise, checkout: ClipboardCheck, leave: CalendarClock, line: MessageCircle, insights: ChartNoAxesColumn, export: Download, review: ListChecks };
 
 type Role = "member" | "admin";
 type View = "quick" | "morning" | "checkout" | "leave" | "line" | "insights" | "export" | "review";
@@ -65,7 +69,7 @@ function ProfileFields({
     <>
       <label>
         氏名 <span className="required">必須</span>
-        <input name="employee_name" value={name} onChange={(event) => setName(event.target.value)} placeholder="例：佐藤 花子" required />
+        <input name="employee_name" value={name} onChange={(event) => setName(event.target.value)} placeholder="例：佐藤 太郎" required />
       </label>
       <label>
         メールアドレス <span className="required">必須</span>
@@ -198,6 +202,7 @@ export default function AttendanceExperience() {
     if (unlocked) {
       window.sessionStorage.setItem("hibi-note-access-code", code);
       window.sessionStorage.removeItem("hibi-note-admin-session");
+      window.sessionStorage.removeItem("hibi-note-admin-code");
       setView("quick");
       setMessage({ tone: "success", text: "社内スペースを開きました。" });
     }
@@ -214,7 +219,7 @@ export default function AttendanceExperience() {
     const unlocked = await loadData(code, "admin");
     if (unlocked) {
       window.sessionStorage.setItem("hibi-note-admin-session", code);
-      window.sessionStorage.setItem("hibi-note-admin-code", code);
+      window.sessionStorage.removeItem("hibi-note-admin-code");
       window.sessionStorage.removeItem("hibi-note-access-code");
       setView("review");
       setMessage({ tone: "success", text: "管理者一覧を開きました。" });
@@ -223,8 +228,12 @@ export default function AttendanceExperience() {
   }
 
   function lockWorkspace() {
+    history.replaceState(null, "", "#workspace");
     window.sessionStorage.removeItem("hibi-note-access-code");
     window.sessionStorage.removeItem("hibi-note-admin-session");
+    window.sessionStorage.removeItem("hibi-note-admin-code");
+    setMorningItems([emptyWorkItem()]);
+    setCheckoutItems([emptyWorkItem()]);
     setAccessCode("");
     setRole(null);
     setAuthenticated(false);
@@ -310,139 +319,32 @@ export default function AttendanceExperience() {
 
   return (
     <main>
-      <header className="site-header">
-        <a className="brand" href="#top" aria-label="丹内建機サービス 勤怠・日報 ホーム"><span className="brand-mark">丹</span><span>丹内建機サービス</span></a>
-        <nav aria-label="メインナビゲーション">
-          <a href="#why">できること</a><a href="#how">使い方</a><a href="#admin">管理者</a><a href="#workspace">記録する</a>
-        </nav>
-        <div className="header-actions">
-          <a className="text-link" href="#admin">管理者ログイン</a>
-          <a className="header-cta" href="#workspace">社員ログイン</a>
-        </div>
-      </header>
-
-      <section className="hero" id="top">
-        <div className="hero-copy">
-          <p className="eyebrow">有限会社丹内建機サービス 社内専用</p>
-          <h1>出勤・日報・退勤・休暇申請を、<span>ひとつの流れに。</span></h1>
-          <p className="lead">社員はスマートフォンから短く登録。記録は会社のデータベースへ集約し、必要な確認だけを会社公式LINEから個人・管理グループへ届けます。</p>
-          <div className="hero-actions">
-            <a className="primary-button" href="#workspace">社員として利用する</a>
-            <a className="text-link" href="#admin">管理者として確認する <span aria-hidden="true">→</span></a>
-          </div>
-          <ul className="trust-list" aria-label="サービスの特徴"><li>ChatGPT不要</li><li>会社コード保護</li><li>D1保存</li><li>LINE通知対応</li></ul>
-        </div>
-        <div className="hero-dashboard" aria-label="分析画面のプレビュー">
-          <div className="preview-topline"><div><p>THIS MONTH</p><h2>働き方スナップショット</h2></div><span className="status-pill">自動集計</span></div>
-          <div className="mini-metrics">
-            <div><span>勤務時間</span><strong>{minutesToText(totalWork)}</strong></div>
-            <div><span>楽しさ</span><strong>{averageScore("enjoyment").toFixed(1)}<small>/5</small></strong></div>
-          </div>
-          <div className="preview-bars">
-            {[{ label: "重要度", value: averageScore("importance"), tone: "green" }, { label: "楽しさ", value: averageScore("enjoyment"), tone: "lime" }, { label: "ストレス", value: averageScore("stress"), tone: "coral" }].map((item) => (
-              <div key={item.label}><span>{item.label}</span><i><b className={item.tone} style={{ width: `${Math.max(item.value * 20, 4)}%` }} /></i><em>{item.value.toFixed(1)}</em></div>
-            ))}
-          </div>
-          <p className="preview-insight"><span>!</span>{monthLogs.length >= 3 ? "記録から、調子のよい働き方を分析しています。" : "3日分の記録で、最初の傾向が見えてきます。"}</p>
-        </div>
-      </section>
-
-      <section className="proof-strip" aria-label="主な価値">
-        <p><strong>30秒</strong><span>毎日の入力目安</span></p><p><strong>4業務</strong><span>勤怠・日報・退勤・休暇</span></p><p><strong>2経路</strong><span>個人LINE・管理グループ</span></p>
-      </section>
-
-      <section className="why-section" id="why">
-        <div className="section-heading"><p className="eyebrow">ONE COMPANY WORKFLOW</p><h2>現場の入力を軽く、<br />会社の確認を確実に。</h2><p>細かな作文を増やさず、勤怠・日報・退勤・休暇申請を一つの社内フローとして記録します。</p></div>
-        <div className="feature-grid">
-          <article><span className="feature-number">01</span><h3>入力を、一か所に</h3><p>出勤、朝の日報、退勤実績、休暇申請を同じ画面から登録。勤務時間と時間外はこれまでどおり自動計算します。</p></article>
-          <article><span className="feature-number">02</span><h3>確認を、LINEへ</h3><p>会社公式LINEを通知窓口にして、社員個人と出退勤管理グループへ必要な連絡だけを届けます。</p></article>
-          <article><span className="feature-number">03</span><h3>個人情報を、分ける</h3><p>日報本文・ストレス値・休暇理由はデータベースへ保存し、LINEグループには詳しい内容を流しません。</p></article>
-        </div>
-      </section>
-
-      <section className="how-section" id="how">
-        <div className="section-heading compact"><p className="eyebrow">HOW IT WORKS</p><h2>社員の毎日は、3ステップ。</h2></div>
-        <ol className="steps">
-          <li><span>1</span><div><strong>朝の日報</strong><p>作業項目と予定時間を短く記録。</p></div></li>
-          <li><span>2</span><div><strong>退勤実績</strong><p>同じ項目の実際の時間と勤務時間を確定。</p></div></li>
-          <li><span>3</span><div><strong>LINEで確認</strong><p>申請結果や打刻漏れなど必要な連絡を受信。</p></div></li>
-        </ol>
-      </section>
-
-      <section className="line-guide-section" id="line-guide">
-        <div className="section-heading compact"><p className="eyebrow">LINE ONBOARDING</p><h2>会社公式LINEを、通知の入口に。</h2><p>正式な勤怠データはアプリへ保存し、LINEには提出状況や承認結果などの短い通知と確認リンクだけを送ります。</p></div>
-        <div className="line-journeys">
-          <article>
-            <span className="journey-label">社員の方</span><h3>友だち追加から約3分</h3>
-            <ol><li><b>1</b><p>会社公式LINEを友だち追加</p></li><li><b>2</b><p>アプリで個人連携コードを発行</p></li><li><b>3</b><p>個人トークへコードを送信</p></li></ol>
-            <button type="button" className="primary-button" onClick={() => moveTo("line")}>社員のLINE連携へ</button>
-          </article>
-          <article className="admin-journey">
-            <span className="journey-label">管理者の方</span><h3>会社アカウントを一度だけ設定</h3>
-            <ol><li><b>1</b><p>会社名義のLINE公式アカウントを作成</p></li><li><b>2</b><p>Webhookと通知先を登録</p></li><li><b>3</b><p>個人・グループへテスト通知</p></li></ol>
-            <button type="button" className="secondary-button" onClick={() => {
-              if (role === "admin") moveTo("line");
-              else document.querySelector("#admin")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }}>管理者設定を開く</button>
-          </article>
-        </div>
-        <div className="line-safety"><strong>LINEに送る</strong><span>提出・退勤・申請の事実、確認リンク</span><strong>LINEに送らない</strong><span>日報本文、ストレス値、認知負荷、休暇理由の詳細</span></div>
-      </section>
-
-      <section className="admin-section" id="admin">
-        <div className="section-heading compact"><p className="eyebrow">ADMIN LOGIN</p><h2>管理者は、入力の中身を確認する。</h2><p>社員は作業項目と時間だけを残します。管理者は誰が何をしたかを一覧で見ます。時間単価と金額は会社側の月末処理で扱います。</p></div>
-        {!authenticated || role !== "admin" ? (
-          <form className="access-gate admin-gate" onSubmit={(event) => void unlockAdmin(event)}>
-            <div className="access-mark" aria-hidden="true">管</div>
-            <span className="form-kicker">MANAGER ACCESS</span>
-            <h3>管理者一覧を開く</h3>
-            <p>管理者コードで、社員が登録した日報・退勤・届出を確認できます。社員アクセスコードとは別です。</p>
-            <ul className="admin-help">
-              <li>日付・氏名・作業項目・予定時間・実績時間</li>
-              <li>退勤済みかどうか、届出の有無</li>
-              <li>CSV出力とLINE通知先の設定</li>
-            </ul>
-            <label>管理者コード<input name="admin_code" type="password" autoComplete="current-password" placeholder="管理者コード" required /></label>
-            <button className="save-button" disabled={loading}>{loading ? "確認中…" : "一覧を開く"}</button>
-            <small>コードはこのタブを閉じるまで端末内に保持されます。社員入力には使いません。</small>
-          </form>
-        ) : (
-          <p className="admin-connected">管理者として接続中です。下の一覧から入力内容を確認できます。</p>
-        )}
-      </section>
-
+      <Header/>
+      {!authenticated ? <Entrance memberLogin={unlock} adminLogin={unlockAdmin} loading={loading}
+        error={message?.tone === "error" ? message.text : undefined} clearError={() => setMessage(null)} /> :
       <section className="workspace-section" id="workspace">
         <div className="workspace-shell">
-          <div className="workspace-heading"><div><p className="eyebrow">{role === "admin" ? "ADMIN WORKSPACE" : "COMPANY WORKSPACE"}</p><h2>{role === "admin" ? "社員入力を確認する" : "今日の記録をはじめる"}</h2></div><div className="workspace-access"><span className="db-status"><i /> {authenticated ? (role === "admin" ? "管理者スペース接続中" : "社内スペース接続中") : "会社コードで保護"}</span>{authenticated && <button type="button" className="lock-button" onClick={lockWorkspace}>ロック</button>}</div></div>
-
-          {message && <div className={`notice ${message.tone}`} role="status">{message.text}</div>}
-          {loading && <div className="loading-line" role="status">記録を読み込んでいます…</div>}
-
-          {!authenticated && (
-            <form className="access-gate" onSubmit={(event) => void unlock(event)}>
-              <div className="access-mark" aria-hidden="true">丹</div>
-              <span className="form-kicker">COMPANY ACCESS</span>
-              <h3>社内スペースを開く</h3>
-              <p>ChatGPTのログインは不要です。会社から案内された社員アクセスコードを入力してください。</p>
-              <label>社員アクセスコード<input name="access_code" type="password" autoComplete="current-password" placeholder="社員アクセスコード" required /></label>
-              <button className="save-button" disabled={loading}>{loading ? "確認中…" : "社内スペースを開く"}</button>
-              <small>コードはこのタブを閉じるまで端末内に保持されます。</small>
-            </form>
-          )}
-
-          {authenticated && <>
-          <div className="workspace-nav" role="tablist" aria-label={role === "admin" ? "管理者メニュー" : "記録メニュー"}>
-            {(role === "admin" ? ADMIN_VIEW_ITEMS : VIEW_ITEMS).map((item) => <button key={item.id} type="button" role="tab" aria-selected={view === item.id} className={view === item.id ? "active" : ""} onClick={() => moveTo(item.id)}><span className="wide-label">{item.label}</span><span className="short-label">{item.short}</span></button>)}
+          <div className="workspace-heading">
+            <h1>{role === "admin" ? "社員入力を確認する" : "勤怠・日報管理"}</h1>
+            <button type="button" disabled={saving} className="lock-button" onClick={lockWorkspace}><LockKeyhole size={16}/>ロック</button>
           </div>
-
+          {message && <div className={`notice ${message.tone}`} role="status">{message.text}</div>}
+          <nav className="workspace-nav" aria-label={role === "admin" ? "管理者メニュー" : "記録メニュー"}>
+            {(role === "admin" ? ADMIN_VIEW_ITEMS : VIEW_ITEMS).map((item) => {
+              const Icon = icons[item.id];
+              return <button key={item.id} type="button" aria-pressed={view === item.id} className={view === item.id ? "active" : ""}
+                 onClick={() => moveTo(item.id)}><Icon size={18}/><span className="wide-label">{item.label}</span><span className="short-label">{item.short}</span></button>;
+            })}
+          </nav>
+          <Suspense fallback={<p role="status">画面を読み込んでいます…</p>}>
           {view === "review" && role === "admin" && <AdminReview data={data} onExport={() => setView("export")} />}
 
           {view === "quick" && role !== "admin" && (
             <form className="app-form" onSubmit={(event) => void saveRecord(event, "attendance_logs", "今日の記録を保存しました。分析にも反映されています。") }>
-              <div className="form-intro"><div><span className="form-kicker">QUICK LOG</span><h3>日報・出退勤かんたん記録</h3><p>月末集計CSVと同じ項目に、4つの主観指標を追加して保存します。</p></div><span className="time-badge">目安 30秒</span></div>
+              <div className="form-intro"><div><span className="form-kicker">QUICK LOG</span><h3>日報・出退勤かんたん記録</h3><p>出退勤の時刻と今日の振り返りをまとめて記録します。作業ごとの予定は「朝の日報」から入力できます。</p></div><span className="time-badge">目安 30秒</span></div>
               <div className="form-grid three">
                 <label>日付 <span className="required">必須</span><input name="date" type="date" defaultValue={today} required /></label>
-                <label>氏名 <span className="required">必須</span><input name="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="例：佐藤 花子" required /></label>
+                <label>氏名 <span className="required">必須</span><input name="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="例：佐藤 太郎" required /></label>
                 <label>勤務区分 <span className="required">必須</span><select name="status" value={quickStatus} onChange={(event) => setQuickStatus(event.target.value)}>{STATUS_OPTIONS.map((option) => <option key={option}>{option}</option>)}</select></label>
               </div>
               {quickNeedsTimes && <div className="form-grid three time-grid">
@@ -450,8 +352,8 @@ export default function AttendanceExperience() {
                 <label>退勤時間 <div className="input-with-action"><input name="end_time" type="time" value={quickEnd} onChange={(event) => setQuickEnd(event.target.value)} required /><button type="button" onClick={() => setQuickEnd(currentTime())}>現在</button></div></label>
                 <label>休憩（分）<input name="break_minutes" type="number" min="0" max="480" step="5" defaultValue="60" /></label>
               </div>}
-              <label>日報メモ・理由・補足<textarea name="note" rows={3} placeholder="今日取り組んだこと、気づき、休みの理由など。短い箇条書きでも大丈夫です。" /></label>
-              <div className="experience-panel"><div><p className="panel-title">今日の経験を4つだけ記録</p><p>正解はありません。直感で選ぶほど続けやすくなります。</p></div><div className="score-grid"><ScoreField name="enjoyment" label="楽しさ" low="つらい" high="楽しい" /><ScoreField name="importance" label="重要度" low="低い" high="高い" /><ScoreField name="stress" label="ストレス" low="少ない" high="強い" /><ScoreField name="cognitive_load" label="認知負荷" low="軽い" high="重い" /></div></div>
+              <label>日報メモ・理由・補足<textarea name="note" rows={3} placeholder="例：バケットの亀裂を補修。明日は取り付けから。" /></label>
+              <div className="experience-panel"><div><p className="panel-title">今日の経験を4つだけ記録</p><p>評価とメモは、社員・管理者の間で共有されます。</p></div><div className="score-grid"><ScoreField name="enjoyment" label="楽しさ" low="つらい" high="楽しい" /><ScoreField name="importance" label="重要度" low="低い" high="高い" /><ScoreField name="stress" label="ストレス" low="少ない" high="強い" /><ScoreField name="cognitive_load" label="認知負荷" low="軽い" high="重い" /></div></div>
               <div className="form-footer"><p>氏名は次回入力を軽くするため、この端末にも保存されます。</p><button className="save-button" disabled={saving}>{saving ? "保存中…" : "この内容で記録する"}</button></div>
             </form>
           )}
@@ -460,7 +362,7 @@ export default function AttendanceExperience() {
             <form className="app-form" onSubmit={(event) => void saveRecord(event, "daily_reports", "朝の日報を登録しました。") }>
               <div className="form-intro"><div><span className="form-kicker">MORNING REPORT</span><h3>朝の日報入力</h3><p>作業項目と予定時間を残します。単価は会社側で集計します。</p></div></div>
               <div className="form-grid two"><label>日付 <span className="required">必須</span><input name="date" type="date" defaultValue={today} required /></label><label>勤務区分<select name="work_type" defaultValue="通常勤務">{WORK_TYPES.map((option) => <option key={option}>{option}</option>)}</select></label><ProfileFields name={name} email={email} setName={setName} setEmail={setEmail} /></div>
-              <div className="form-grid four"><label>出勤予定<input name="planned_start" type="time" defaultValue="09:00" required /></label><label>退勤予定<input name="planned_end" type="time" defaultValue="18:00" required /></label><label>休憩予定（分）<input name="planned_break_minutes" type="number" min="0" max="480" step="5" defaultValue="60" /></label><label>作業場所<input name="work_place" placeholder="現場名・倉庫など" /></label></div>
+              <div className="form-grid four"><label>出勤予定<input name="planned_start" type="time" defaultValue="09:00" required /></label><label>退勤予定<input name="planned_end" type="time" defaultValue="18:00" required /></label><label>休憩予定（分）<input name="planned_break_minutes" type="number" min="0" max="480" step="5" defaultValue="60" /></label><label>作業場所<input name="work_place" placeholder="例：中央工場、溶接工場、出張先" /></label></div>
               <WorkItemsEditor items={morningItems} onChange={setMorningItems} hoursLabel="予定時間" />
               <label>備考<textarea name="memo" rows={2} /></label>
               <div className="form-footer"><p>項目は複数行追加できます。時間単価は社員画面には出しません。</p><button className="save-button" disabled={saving}>{saving ? "登録中…" : "日報を登録"}</button></div>
@@ -484,7 +386,7 @@ export default function AttendanceExperience() {
               <div className="form-grid two"><label>届出日<input name="request_date" type="date" defaultValue={today} required /></label><label>対象日<input name="target_date" type="date" defaultValue={today} required /></label><ProfileFields name={name} email={email} setName={setName} setEmail={setEmail} /></div>
               <div className="form-grid four"><label>休暇種類<select name="leave_type">{LEAVE_TYPES.map((option) => <option key={option}>{option}</option>)}</select></label><label>取得形態<select name="acquisition_type">{ACQUISITION_TYPES.map((option) => <option key={option}>{option}</option>)}</select></label><label>理由（任意）<select name="reason" defaultValue=""><option value="">選択しない</option>{REASONS.map((option) => <option key={option}>{option}</option>)}</select></label><label>取得日数<input name="days_count" type="number" min="0" max="30" step="0.5" defaultValue="1" /></label></div>
               <label>理由の詳細・備考（任意）<textarea name="reason_detail" rows={4} /></label>
-              <div className="form-footer"><p>体調に関する情報は必要最小限にし、詳しい相談は担当者へ直接行ってください。</p><button className="save-button" disabled={saving}>{saving ? "登録中…" : "届出を登録"}</button></div>
+              <div className="form-footer"><p>理由は社員・管理者の間で共有されます。詳しい相談は担当者へ直接お伝えください。</p><button className="save-button" disabled={saving}>{saving ? "登録中…" : "届出を登録"}</button></div>
             </form>
           )}
 
@@ -511,15 +413,13 @@ export default function AttendanceExperience() {
                 <article><span>勤怠実績</span><strong>{data.attendance_records.length}件</strong><button type="button" disabled={!data.attendance_records.length} onClick={() => download(`legacy_attendance_${today}.csv`, buildCsv(data.attendance_records.map((record) => ({ ...record, actual_work_items: formatWorkItems(parseWorkItems(record.actual_work_items)) })) as unknown as Record<string, unknown>[], ["id", "employee_name", "employee_email", "date", "actual_start", "actual_end", "actual_break_minutes", "work_minutes", "overtime_minutes", "actual_work_items", "actual_work_content", "status", "created_at"]))}>詳細CSV</button></article>
                 <article><span>届出</span><strong>{data.leave_requests.length}件</strong><button type="button" disabled={!data.leave_requests.length} onClick={() => download(`leave_requests_${today}.csv`, buildCsv(data.leave_requests as unknown as Record<string, unknown>[], ["id", "employee_name", "employee_email", "request_date", "target_date", "leave_type", "acquisition_type", "reason", "reason_detail", "days_count", "status", "created_at"]))}>詳細CSV</button></article>
               </div>
-              <div className="data-note"><strong>データの扱い</strong><p>記録はCloudflare D1に保存され、会社コードを確認できた端末だけが読み書きできます。日報本文・ストレス値・休暇理由の詳細はLINE通知に含めません。正式な勤怠・労務判断は会社規定に従って確認してください。</p></div>
+              <div className="data-note"><strong>データの扱い</strong><p>社員と管理者は、全員分の記録を閲覧し、CSVを出力できます。日報本文・ストレス値・休暇理由の詳細はLINE通知に含めません。正式な勤怠・労務判断は会社規定に従って確認してください。</p></div>
             </div>
           )}
-          </>}
+          </Suspense>
         </div>
-      </section>
-
-      <section className="final-cta"><p className="eyebrow">SMALL LOG, BETTER WORK</p><h2>記録は短く。振り返りは深く。</h2><p>管理のためだけではない、明日の働き方を少しよくする日報へ。</p><button type="button" className="primary-button" onClick={() => moveTo("quick")}>今日の記録をはじめる</button></section>
-      <footer><a className="brand" href="#top"><span className="brand-mark">丹</span><span>有限会社丹内建機サービス</span></a><p>勤怠・日報・退勤・休暇申請を社内で記録・確認するための業務システムです。</p><span>© 2026 有限会社丹内建機サービス</span></footer>
+      </section>}
+      <Guide/>
     </main>
   );
 }

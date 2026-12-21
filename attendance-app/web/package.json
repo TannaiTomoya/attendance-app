@@ -13,10 +13,12 @@
     "test:render": "npm run build && node --test tests/rendered-html.test.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "build:vercel": "node vercel/build.mjs"
   },
   "dependencies": {
     "drizzle-orm": "0.45.2",
+    "lucide-react": "1.94.0",
     "react": "19.2.6",
     "react-dom": "19.2.6"
   },

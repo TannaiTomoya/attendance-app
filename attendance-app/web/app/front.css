@@ -1,0 +1,126 @@
+:root {
+  --ink:#0d2230; --muted:#526472; --cream:#f2f6f6; --paper:#fff;
+  --line:#d7e0e3; --green:#006b51; --green-dark:#00523f;
+  --lime:#3dffb5; --coral:#ad422a; --navy:#07131d;
+}
+html {scroll-behavior:smooth;scroll-padding-top:22px}
+body {margin:0; color:var(--ink); background:var(--cream); font:1rem/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif}
+a {color:inherit;text-decoration:none}
+button,summary {cursor:pointer}
+button:disabled {cursor:wait}
+button,a,summary {-webkit-tap-highlight-color:transparent}
+:focus-visible {outline:3px solid #14967b;outline-offset:3px}
+svg {flex:none}
+.visually-hidden {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap}
+.frame {width:min(1100px,calc(100% - 80px));margin-inline:auto}
+.mast {background:var(--navy);color:white}
+.mast .frame,.mast nav,.mast nav a,.wordmark,.today,.flag,.login button,.privacy,.lock-button,.workspace-nav button {display:flex;align-items:center}
+.mast .frame {height:80px;justify-content:space-between}
+.wordmark {gap:13px;font-size:1.12rem;font-weight:750;line-height:1.25;letter-spacing:.06em}
+.wordmark small {display:block;margin-top:5px;font:600 .65rem/1.2 system-ui;letter-spacing:.195em;color:#b3c4d0}
+.mast nav {gap:28px}
+.mast nav a {gap:9px;min-height:44px;font-size:.9rem;font-weight:600}
+.mast nav a:hover {color:var(--lime)}
+.mast nav a + a:before {content:"";height:16px;width:1px;background:#ffffff45;margin-right:19px}
+.entrance {margin-top:clamp(30px,5vh,66px);display:grid;grid-template-columns:53% 47%;background:white;box-shadow:0 12px 32px #11293b0b,0 1px 3px #11293b12;border-radius:18px;overflow:hidden}
+.cover {position:relative;color:white;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;gap:100px;padding:38px 40px 42px;background:var(--navy)}
+.cover img,.cover:after {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:64% center;z-index:-2}
+.cover:after {content:"";background:linear-gradient(170deg,#03101f70,transparent 43%),linear-gradient(0deg,#031320fa,rgba(3,18,30,.67) 26%,transparent 65%);z-index:-1}
+.today {font-weight:600;font-size:.94rem;min-height:26px;gap:9px;text-shadow:0 1px 5px #01121f;letter-spacing:.04em}
+.flag {font-weight:750;letter-spacing:.13em;color:var(--lime);font-size:.875rem;gap:12px}
+.flag:before {content:"";width:32px;height:2px;background:currentColor}
+.cover h1 {font-size:clamp(2.35rem,3.9vw,3.4rem);line-height:1.35;letter-spacing:.045em;font-weight:800;margin:9px 0 13px}
+.cover p {font-size:1rem;line-height:1.8;font-weight:500;letter-spacing:.035em}
+.login {padding:clamp(34px,3.4vw,52px) clamp(30px,4vw,62px)}
+.login h2 {font-weight:760;font-size:1.75rem;letter-spacing:.045em;line-height:1.4}
+.role-switch {display:grid;grid-template-columns:1fr 1fr;margin:23px 0 26px;background:#eff3f4;border-radius:10px;padding:4px}
+.login button {justify-content:center;gap:9px;min-height:44px;font-weight:700;transition:background-color .18s}
+.role-switch button {border-radius:7px;color:#536472;font-size:.97rem}
+.role-switch button[aria-pressed=true] {color:var(--green);background:white;box-shadow:0 1px 5px #08243620}
+.role-switch button:hover {color:var(--green)}
+.login label {font-size:.94rem;font-weight:700}
+.code-field {border:1px solid #b6c5cb;border-radius:9px;display:flex;overflow:hidden;margin-top:8px;align-items:center}
+.code-field:focus-within {border-color:var(--green);box-shadow:0 0 0 3px #006b5120}
+.code-field input {outline:none;min-width:0;flex:1;height:52px;padding:0 0 0 16px;font-size:1rem}
+.code-field input::placeholder {color:#71818a}
+.code-field button {width:48px;color:#546675}
+.code-field button:focus-visible {outline-offset:-4px}
+.enter,.save-button {color:white;background:var(--green);font-weight:700;border-radius:9px;cursor:pointer}
+.enter {width:100%;height:54px;margin-top:22px;letter-spacing:.03em}
+.enter:hover,.save-button:hover {background:var(--green-dark)}
+.enter:disabled {opacity:.7}
+.privacy,.instructions {justify-content:center;text-align:center;font-size:.875rem;color:var(--muted)}
+.privacy {gap:6px;font-weight:650;margin:23px 0 4px}
+.guide {margin-top:34px}
+.guide h2 {font-size:1.22rem;font-weight:750;letter-spacing:.055em;margin-bottom:12px}
+.guide-list {display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start}
+.guide details {border:1px solid var(--line);border-radius:12px;background:white}
+.guide details:hover,.guide details[open] {border-color:#86b5ab}
+.guide summary {list-style:none;display:flex;align-items:center;gap:14px;padding:19px 16px;color:var(--green)}
+.guide summary::-webkit-details-marker {display:none}
+.guide b,.guide small {display:block;color:var(--ink)}
+.guide small {font-size:.875rem;margin-top:2px;color:var(--muted)}
+.guide .down {margin-left:auto;color:#5e747d}
+.guide details[open] .down {transform:rotate(180deg)}
+.guide details p {padding:0 18px 20px;line-height:1.85}
+.app-foot {display:flex;justify-content:space-between;margin-top:40px;padding:22px 0 32px;border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
+.workspace-heading h1 {font-size:clamp(1.38rem,3vw,2rem);font-weight:750}
+.workspace-section h3,.workspace-section h4 {font-weight:750}
+.lock-button {gap:6px;min-height:44px}
+.workspace-section .workspace-nav {grid-template-columns:repeat(7,1fr);background:white}
+.workspace-section .workspace-nav:has(:last-child:nth-child(3)){grid-template-columns:repeat(3,1fr)}
+.workspace-nav button {justify-content:center;gap:6px}
+.presets {display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.presets button {background:white;color:var(--green);border:1px solid #a2c5bd;font-weight:600;font-size:.9rem;padding:6px 12px;min-height:42px;border-radius:8px}
+.presets button:hover {background:#dbf4e9}
+.presets button:disabled {opacity:.4}
+.admin-review {padding:clamp(16px,3vw,38px);background:white;border:1px solid var(--line);border-radius:16px}
+.workspace-section :is(label,fieldset,div,section,article) {min-width:0}
+.workspace-section :is(input,textarea,select) {min-width:0}
+.workspace-section .score-choices input {width:1px;height:1px;min-height:0;padding:0}
+@media(max-width:1070px){
+ .guide-list {grid-template-columns:repeat(2,1fr)}
+ .cover {padding:28px}
+ .workspace-nav button {flex-direction:column}
+}
+@media(max-width:760px){
+ .mast {position:sticky;top:0;z-index:60;padding-top:env(safe-area-inset-top)}
+ .frame {width:calc(100% - 32px)}
+ .mast .frame {height:62px}
+ .mast nav a+a {display:none}
+ .wordmark {font-size:.91rem;gap:9px}
+ .wordmark small {font-size:.56rem;letter-spacing:.15em;margin-top:3px}
+ .wordmark img {width:40px}
+ .entrance {margin-top:18px;grid-template-columns:100%;border-radius:13px}
+ .cover {padding:18px 22px 20px;gap:32px}
+ .cover img {object-position:60% 55%}
+ .cover h1 {font-size:1.86rem;margin:4px 0 0}
+ .cover p {display:none}
+ .today,.flag {font-size:.82rem}
+ .login {padding:22px 22px 26px}
+ .login h2 {font-size:1.38rem}
+ .role-switch {margin:15px 0 19px}
+ .privacy {margin-top:16px}
+ .instructions {font-size:.83rem}
+ .guide {margin-top:24px}
+ .guide-list {gap:10px}
+ .guide summary {padding:14px;gap:12px}
+ .app-foot {margin-top:28px;flex-direction:column;gap:4px}
+ .workspace-section .workspace-nav {grid-template-columns:none;grid-auto-columns:minmax(70px,1fr)}
+ .workspace-section .workspace-nav button {min-width:64px;min-height:58px;gap:4px}
+ .workspace-section .admin-summary p {padding:9px}
+ .workspace-section .work-item-spacer {display:none}
+ .workspace-section .work-item-row {grid-template-columns:1fr 6rem}
+ .workspace-section .work-item-remove {grid-column:1/-1}
+ .workspace-section .app-form .score-choices input {width:1px;height:1px;min-height:0;padding:0}
+}
+@media(max-width:545px){
+ .guide-list {grid-template-columns:1fr}
+ .guide summary span {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+ .guide small {margin-top:0;font-size:.82rem}
+ .login {padding-inline:18px}
+ .workspace-section .workspace-heading {align-items:center;gap:8px}
+}
+.pair-profile {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:16px;margin-bottom:20px}
+.pair-profile label {font-size:.9rem;font-weight:700}
+.pair-profile input {display:block;width:100%;margin-top:6px;border:1px solid #b6c5cb;border-radius:8px;padding:11px;background:white;font-size:1rem}

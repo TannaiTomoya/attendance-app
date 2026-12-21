@@ -37,6 +37,16 @@ export default function WorkItemsEditor({
         <span>作業項目</span>
         <strong>合計 {total || 0}時間</strong>
       </div>
+      <div className="presets" aria-label="よく使う作業">
+        {["機械点検", "バケット補修", "溶接", "油圧ホース交換", "出張修理", "部品手配"].map(task => (
+          <button type="button" key={task} disabled={items.length >= 20 && items.every(row => row.item.trim())}
+            onClick={() => {
+              const slot = items.findIndex(row => !row.item.trim());
+              if (slot === -1) onChange([...items, {item:task, hours:""}]);
+              else update(slot,"item",task);
+            }}>{task}</button>
+        ))}
+      </div>
       {items.map((entry, index) => (
         <div className="work-item-row" key={`work-item-${index}`}>
           <label>
@@ -44,7 +54,8 @@ export default function WorkItemsEditor({
             <input
               value={entry.item}
               onChange={(event) => update(index, "item", event.target.value)}
-              placeholder="例：○○現場 修理"
+              placeholder="例：バケット補修"
+              required={items.length === 1 || !!entry.hours}
               maxLength={80}
             />
           </label>
@@ -58,6 +69,7 @@ export default function WorkItemsEditor({
               value={entry.hours}
               onChange={(event) => update(index, "hours", event.target.value)}
               placeholder="3"
+              required={items.length === 1 || !!entry.item.trim()}
             />
           </label>
           {items.length > 1 ? (
